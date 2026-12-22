@@ -19,3 +19,4 @@ Bun.serve({ port: 8080, hostname: '0.0.0.0', fetch(q) {
   return new Response(enc === 'br' ? br : enc ? gz : plain, { headers: h });
 } });
 console.log('plus one on :8080');
+process.on('SIGTERM', () => process.exit(0));
