@@ -49,6 +49,7 @@ bun tools/balance.mjs             # when things happen, for three kinds of playe
 bun tools/play.mjs yes            # a robot plays it fast and takes pictures (yes or no, width, height)
 bun tools/live.mjs 5120 1440      # real time, real mouse: is it first? how fast is a frame?
 bun tools/record.mjs yes [late]   # real time playthrough, keeps the sound (8 minutes, or 4 from act 4)
+bun tools/phone.mjs               # small screens: is anything covered or cut off?
 bun tools/reload.mjs              # leave and come back
 python3 tools/listen.py yes       # loudness and tone balance by section (needs numpy and scipy)
 bun tools/flash.mjs               # flash check of the fast part

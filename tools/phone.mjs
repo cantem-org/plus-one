@@ -1,0 +1,25 @@
+// Pictures of every stage on small screens, and checks that nothing covers the disc or is cut off. bun tools/phone.mjs [outdir]
+import { chromium } from 'playwright-core'; import { join, resolve } from 'node:path'; import { mkdirSync } from 'node:fs';
+const root = resolve(import.meta.dir, '..'), out = process.argv[2] || join(root, 'out'); mkdirSync(out, { recursive: true });
+const SIZES = [[411, 748], [390, 664], [375, 553], [360, 600], [430, 850], [768, 954], [844, 330]];
+const br = await chromium.launch({ executablePath: process.env.CHROMIUM || Bun.which('chromium') || Bun.which('google-chrome'), args: ['--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl-egl'] }); let bad = 0;
+for (const [w, h] of SIZES) {
+  const cx = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), pg = await cx.newPage(); pg.on('pageerror', e => { bad++; console.log('PAGEERROR', e.message); });
+  const go = async (name, set) => {
+    await pg.goto('file://' + join(root, 'plus-one.html')); await pg.evaluate(() => { localStorage.clear(); }); await pg.reload(); await pg.waitForFunction(() => window.__po); await pg.evaluate(() => { for (let i = 0; i < 40; i++) __po.press(); }); await pg.evaluate(set); await pg.waitForTimeout(2600);
+    const r = await pg.evaluate(() => { const box = q => { const e = document.querySelector(q); if (!e || e.hidden || !e.offsetHeight) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.max(e.scrollHeight - e.clientHeight, e.firstElementChild ? Math.round(b.top - e.firstElementChild.getBoundingClientRect().top) : 0)]; }, V = __po.V(), G = __po.G; return { num: box('#num'), shop: box('#shop'), ask: box('#ask'), foot: box('#foot'), disc: [Math.round(V.cy - V.R), Math.round(V.cy + V.R)], R: Math.round(V.R) }; });
+    const side = w > h && h < 480, low = side ? null : r.shop || r.ask, fault = []; if (side) { const p = r.shop || r.ask; if (p && (p[0] < 0 || p[1] > h)) fault.push('leaves the screen'); if (r.ask && r.ask[2] > 1) fault.push(`cut off by ${r.ask[2]} px`); } if (low && r.disc[1] > low[0] + (name === 'question' ? 14 : 2)) fault.push(`covers the disc by ${r.disc[1] - low[0]} px`); if (low && low[2] > 1) fault.push(`cut off by ${low[2]} px`); if (r.num && low && low[0] < r.num[1]) fault.push('covers the number'); if (!side && r.num && r.disc[0] < r.num[1] - 24) fault.push('disc behind the number');
+    if (low && r.foot && low[1] > r.foot[0] + 2) fault.push('covers the footer'); if (fault.length) bad++; console.log(`${w}x${h}`.padEnd(9), name.padEnd(9), `R ${r.R}`.padEnd(6), fault.join(', ') || 'ok'); await pg.screenshot({ path: join(out, `phone-${w}x${h}-${name}.png`) });
+  };
+  await go('early', () => { __po.dots(200, 1); __po.S.made += 200; __po.S.free += 60; });
+  await go('shop', () => { const { S } = __po; Object.assign(S, { hammer: 5, wheel: 12, engine: 2, program: 1 }); __po.dots(4000, 1); S.made += 4300; S.free = 1070; });
+  await go('late', () => { const { S } = __po; Object.assign(S, { apprentice: 1, learned: true, pace: 4, another: 2, watch: 1, buys: 1, act: 3, made: 2e6, free: 2e6 }); __po.dots(995000, 2); __po.G.wait = 0; });
+  await go('idea', () => { const { S } = __po; Object.assign(S, { apprentice: 1, learned: true, watch: 1, buys: 1, ideas: 1, act: 3, made: 2e6, free: 2e6 }); __po.dots(995000, 2); S.act = 4; S.idea = 3; S.L = S.target = 9.4; __po.G.phase = 'ideas'; __po.G.ideaAt = __po.G.t + .1; });
+  await go('question', () => { const { S, G } = __po; Object.assign(S, { apprentice: 1, learned: true, act: 4, L: 29.96, target: 29.96, idea: 99, made: 9e29 }); __po.dots(995000, 2); G.phase = 'question'; G.qAt = G.t + .1; setTimeout(() => __po.press(), 400); });
+  // what it says must stay on the screen, wherever its cursor is
+  await pg.goto('file://' + join(root, 'plus-one.html')); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.waitForFunction(() => window.__po); const off = await pg.evaluate(async () => { const { S, G } = __po, say = document.querySelector('#say'); let worst = 0; for (let i = 0; i < 9; i++) __po.press(); G.agents = [{ x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, tap: 0, a: 1, born: 0, hz: 5 }];
+    for (const x of [.05, .25, .5, .75, .97]) { say.innerHTML = G.sayText = 'You press every 0.27 seconds. Not exactly. Now neither do I.'; say.style.opacity = 1; G.sayW = say.offsetWidth; G.sayX = 0; G.sayUntil = G.t + 9; Object.assign(G.agents[0], { x: innerWidth * x, y: innerHeight * .4, tx: innerWidth * x, ty: innerHeight * .4, vx: 0, vy: 0 }); __po.draw(); const b = say.getBoundingClientRect(); worst = Math.max(worst, -b.left, b.right - innerWidth); } return Math.round(worst); });
+  if (off > 0) bad++; console.log(`${w}x${h}`.padEnd(9), 'speech'.padEnd(9), off > 0 ? `leaves the screen by ${off} px` : 'ok');
+  await cx.close();
+}
+await br.close(); console.log(bad ? bad + ' problems' : 'all good'); process.exit(bad ? 1 : 0);

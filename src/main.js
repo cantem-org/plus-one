@@ -21,12 +21,19 @@ const G = {
 };
 let V = {}; // layout, css px
 function layout() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(9.5e6 / (w * h))) * (G.q || 1), small = w <= 900 || w < h; const fs = small ? 15 : clamp(h * .0126, 14.5, 21), sw = Math.round(19.7 * fs), R = small ? Math.min(w * .44, h * .25) : Math.min(h * .395, w * .3), rb = clamp(h * .034, 24, 46);
-  let cx = w / 2; if (!small) cx = Math.min(cx, w - 24 - sw - 68 - R); const cy = small ? h * .37 : h * .545;
-  V = { w, h, dpr, small, R, rb, cx, cy, sx: cx + R + 68, sw };
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(9.5e6 / (w * h))) * (G.q || 1), small = w < h || (w <= 900 && h > 560), low = !small && h < 480; const fs = small ? 15 : clamp(h * .0126, 14.5, 21), sw = Math.round(19.7 * fs), R = small ? Math.min(w * .44, h * .25) : Math.min(h * .395, w * .3), rb = clamp(h * .034, 24, 46);
+  let cx = w / 2; if (!small) cx = Math.min(cx, w - (low ? 12 + 34 : 24 + 68) - sw - R); const cy = small ? h * .37 : h * .545;
+  V = { w, h, dpr, small, R, rb, cx, cy, sx: cx + R + (low ? 34 : 68), sw, R0: R, cy0: cy }; document.body.classList.toggle('small', small); document.body.classList.toggle('low', low);
   const st = document.documentElement.style; st.setProperty('--sx', V.sx + 'px'); st.setProperty('--sw', sw + 'px'); st.setProperty('--fs', fs.toFixed(2) + 'px'); V.fs = fs;
-  el.core.style.width = el.core.style.height = rb * 2 + 8 + 'px'; gfx.resize(Math.round(w * dpr), Math.round(h * dpr)); fx.canvas.width = Math.round(w * dpr); fx.canvas.height = Math.round(h * dpr); place();
+  el.core.style.width = el.core.style.height = rb * 2 + 8 + 'px'; gfx.resize(Math.round(w * dpr), Math.round(h * dpr)); fx.canvas.width = Math.round(w * dpr); fx.canvas.height = Math.round(h * dpr); fit(); if (V.to) { V.R = V.to.R; V.cy = V.to.cy; } place();
 }
+// On a phone the shop and the cards sit under the disc. The disc takes the room they leave.
+function fit() {
+  if (!V.small) { V.to = null; return; } const p = !el.shop.hidden ? el.shop : !el.ask.hidden ? el.ask : null; if (!p) { if (!V.to || !['play', 'ideas', 'question'].includes(G.phase)) V.to = { R: V.R0, cy: V.cy0 }; return; }
+  const top = Math.max(84, el.num.offsetTop + el.num.offsetHeight) - 6, end = p.getBoundingClientRect().top - 10, R = Math.max(V.rb * 2, Math.min(V.R0, (end - top) / 2)); V.to = { R, cy: Math.max(top + R, Math.min(V.cy0, end - R)) };
+}
+function fitStep(dt) { if (!V.to) return; if (V.to.R !== V.R0 && !['play', 'ideas', 'question'].includes(G.phase)) fit(); if (Math.abs(V.R - V.to.R) + Math.abs(V.cy - V.to.cy) < .05) return; const k = 1 - Math.exp(-dt * 5); V.R = mix(V.R, V.to.R, k); V.cy = mix(V.cy, V.to.cy, k); place(); }
+const seen = new ResizeObserver(fit); seen.observe(el.shop); seen.observe(el.ask);
 // At the end the picture moves up a little, to leave room for words.
 const cxNow = () => V.cx - G.left * 16, cyNow = () => mix(V.cy, V.h * (V.small ? .36 : .435), G.up), RNow = () => mix(V.R, V.small ? V.R : V.h * .325, G.up);
 function place() { document.documentElement.style.setProperty('--cx', cxNow() + 'px'); el.core.style.left = cxNow() + 'px'; el.core.style.top = cyNow() + 'px'; }
@@ -45,6 +52,7 @@ const pulse = (k, width = .06, speed = 1.5) => { G.pulses.push({ t: G.t, k, widt
 const float = (text, x, y, blue) => { G.floats.push({ text, x: x + (Math.random() - .5) * 16, y, t: G.t, blue }); if (G.floats.length > 14) G.floats.shift(); };
 
 /* ---------- its voice ---------- */
+const tightSay = (x, w) => x - w - 14 < 10; // no room beside the cursor: goes under it
 const nice = t => .95 + words(t) * .27;
 function say(t, o = {}) { if (o.once) { if (G.said[o.once]) return; G.said[o.once] = 1; } if (o.now) { G.sayQ.length = 0; G.sayUntil = 0; } if (G.sayQ.length < 3) G.sayQ.push({ t, d: o.d || nice(t) }); }
 function sayStep() {
@@ -67,7 +75,7 @@ function shop() {
     }
   }
   if (keys.length) { const f = short(S.free); if (G.spendT !== f) { G.spendT = f; G.spendEl.innerHTML = `<span style="color:var(--ink)">${f}</span> to spend`; } }
-  for (const k of keys) { const b = items[k], c = E.cost(S, k), can = S.free >= c, n = S[k]; if (b._c !== c) b.c.textContent = short(b._c = c); if (b._n !== n && !E.ITEMS[k].once) b.q.textContent = (b._n = n) || ''; if (b._can !== can) b.classList.toggle('can', b._can = can); b.u.style.transform = `scaleX(${clamp(S.free / c).toFixed(3)})`; }
+  for (const k of keys) { const b = items[k], c = E.cost(S, k), can = S.free >= c, n = S[k]; if (b._c !== c) b.c.textContent = short(b._c = c); if (b._n !== n && !E.ITEMS[k].once) { b.q.textContent = (b._n = n) || ''; b.classList.toggle('own', n > 0); } if (b._can !== can) b.classList.toggle('can', b._can = can); b.u.style.transform = `scaleX(${clamp(S.free / c).toFixed(3)})`; }
 }
 const mid = b => { const r = b.getBoundingClientRect(); return [r.left + r.width * .5, r.top + r.height * .5]; };
 function bump(b, cls, ms = 130) { b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); }
@@ -260,6 +268,7 @@ function hud() {
   const h = `by hand ${S.presses.toLocaleString('en')}`; if (G.handT !== h) el.hand.textContent = G.handT = h; if (el.reset.hidden && S.presses > 20) el.reset.hidden = false;
 }
 function step(dt) {
+  fitStep(dt);
   G.t += dt; const act = S.act; const made = E.step(S, dt);
   if (S.act < 4) mixDots(made[1], made[2]);
   const k = 1 - Math.exp(-dt * 2.2); for (const f of ['sort', 'deep', 'deeper', 'six', 'dark', 'left']) G[f] = mix(G[f], G.flags[f] ? 1 : 0, f === 'sort' || f === 'left' ? 1 - Math.exp(-dt * 1.1) : 1 - Math.exp(-dt * .9)); if (G.flags.left && Math.abs(G.left - 1) > .002) place(); G.quiet = mix(G.quiet, G.flags.quiet ? 0 : 1, 1 - Math.exp(-dt * .8));
@@ -285,7 +294,7 @@ function draw() {
   G.rings = G.rings.filter(r => G.t - r.t < .7); fx.lineWidth = 1.3; fx.strokeStyle = '#59b4ff'; for (const r of G.rings) { const a = (G.t - r.t) / .7; fx.globalAlpha = (1 - a) * .8; fx.beginPath(); fx.arc(r.x, r.y, 4 + 11 * Math.sqrt(a), 0, 7); fx.stroke(); }
   if (G.ringFirst) { const [x, y] = first(), a = G.t - G.ringFirst; fx.globalAlpha = clamp(a * 2) * .9; fx.strokeStyle = '#fff'; fx.beginPath(); fx.arc(x, y, 11 + 2 * Math.sin(a * 2), 0, 7); fx.stroke(); }
   const A = G.agents, fade = G.phase === 'gone' && !G.cut ? 1 : 1; for (let i = A.length - 1; i >= 0; i--) { const a = A[i], s = 1.15 * (1 - .16 * a.tap) * (i ? .92 : 1); fx.save(); fx.translate(a.x, a.y); fx.scale(s, s); fx.globalAlpha = a.a * (i ? .55 + .35 * a.tap : 1) * fade; fx.fillStyle = '#59b4ff'; fx.strokeStyle = '#0c0e11'; fx.lineWidth = 1.3; fx.lineJoin = 'round'; fx.fill(arrow); fx.stroke(arrow); fx.restore(); } fx.globalAlpha = 1;
-  if (A[0] && G.sayText) { const w = G.sayW || 120, right = A[0].x + 30 + w < V.w - 16 && !(G.phase !== 'play' && !V.small), tx = right ? A[0].x + 24 : A[0].x - w - 14, ty = clamp(A[0].y + (right ? 16 : 14), 8, V.h - 60); if (!G.sayX) { G.sayX = tx; G.sayY = ty; } const k = 1 - Math.exp(-(G.fdt || .016) * 7); G.sayX = mix(G.sayX, tx, k); G.sayY = mix(G.sayY, ty, k); el.say.className = right ? '' : 'r'; el.say.style.transform = `translate(${G.sayX.toFixed(1)}px,${G.sayY.toFixed(1)}px)`; }
+  if (A[0] && G.sayText) { const w = G.sayW || 120, right = A[0].x + 30 + w < V.w - 16 && !(G.phase !== 'play' && !V.small), tx = clamp(right ? A[0].x + 24 : A[0].x - w - 14, 10, Math.max(10, V.w - w - 10)), ty = clamp(A[0].y + (right ? 16 : tightSay(A[0].x, w) ? 30 : 14), 8, V.h - 60); if (!G.sayX) { G.sayX = tx; G.sayY = ty; } const k = 1 - Math.exp(-(G.fdt || .016) * 7); G.sayX = mix(G.sayX, tx, k); G.sayY = mix(G.sayY, ty, k); el.say.className = right ? '' : 'r'; el.say.style.transform = `translate(${G.sayX.toFixed(1)}px,${G.sayY.toFixed(1)}px)`; }
 }
 let last = 0; function frame(t) { const dt = Math.min(.1, (t - last) / 1000 || .016); last = t; G.fdt = dt; G.slow = mix(G.slow || .016, dt, .02); if (G.slow > .03 && G.t > 3 && (G.q || 1) > .45 && !window.__manual) { G.q = (G.q || 1) * .8; G.slow = .016; gfx.lite = G.q > .7 ? 2 : 4; layout(); } if (!window.__manual) { step(dt); draw(); } requestAnimationFrame(frame); }
 layout(); load(); requestAnimationFrame(frame); tell('open');

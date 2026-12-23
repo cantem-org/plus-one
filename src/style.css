@@ -56,5 +56,11 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .quiet{color:var(--low);font-size:0.867em;padding:4px 0}.quiet:hover{color:var(--ink)}
 #hand{min-width:86px}
 body.hush #shop,body.hush #num,body.hush #hand{opacity:0;pointer-events:none}
-@media (max-width:900px),(max-aspect-ratio:1/1){#shop,#ask{left:12px;right:12px;width:auto;top:auto;bottom:46px;transform:none;max-height:36vh;overflow:auto}#shop{display:grid;grid-template-columns:1fr 1fr;align-content:end}#shop>div{grid-column:1/-1}#ask{max-height:46vh}.item small{font-size:0.8em}.card .txt{height:5.6em}#foot{bottom:10px;left:14px}}
+body.small #shop,body.small #ask{left:12px;right:12px;width:auto;top:auto;bottom:calc(46px + env(safe-area-inset-bottom));transform:none;max-height:56vh;max-height:56dvh;overflow:auto;overscroll-behavior:contain}
+body.small #shop{display:grid;grid-template-columns:1fr 1fr}body.small #shop[hidden]{display:none}body.small #shop>div{grid-column:1/-1}body.small #ask{max-height:66vh;max-height:66dvh}
+body.small .item{padding:.52em .85em .6em}body.small .item small{font-size:.8em}body.small .item.own{align-content:center}body.small .item.own small{display:none}
+body.small .card .txt{height:5.6em}body.small #foot{bottom:calc(10px + env(safe-area-inset-bottom));left:14px}
+body.low #shop,body.low #ask{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto}body.low .item.own small{display:none}body.low .item{flex:none;padding:.4em .85em .5em}
+body.low #ask .q{padding:.8em 1em;font-size:.8em}body.low #ask .q .opt{margin-top:7px;padding:8px 11px}body.low #ask .q .opt small{line-height:1.3}
+body.low #num{left:18px;top:12px;transform:none;text-align:left;white-space:normal}body.low #cap{max-width:11em;line-height:1.3}body.low #foot{bottom:8px;gap:12px}
 @media (prefers-reduced-motion:reduce){.item,.card,.card.pop,.card.q{animation:none}}
