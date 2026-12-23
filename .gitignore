@@ -1,4 +1,6 @@
 node_modules
+host/data
+avatar
 out
 host/plus-one.html
 host/deploy.env

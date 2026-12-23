@@ -10,6 +10,8 @@ const gfx = createGfx($('gl')), fx = $('fx').getContext('2d'), audio = createAud
 if (!gfx) { document.body.innerHTML = '<p style="padding:40px">This game needs WebGL2, and this browser does not have it switched on.</p>'; throw new Error('no webgl2'); }
 
 let S = E.fresh();
+// Anonymous totals for the public copy: opened, first press, first answer, end. Each browser says each of them once. Nothing about who.
+const told = store.get('told') || {}; const tell = e => { if (!location.protocol.startsWith('http') || navigator.webdriver || told[e] || (/yes|no/.test(e) && (told.yes || told.no))) return; told[e] = 1; store.set('told', told); try { fetch('/n?' + e, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => { }); } catch { } };
 const past = store.get('past'); // { n, answer } from the last time it was finished
 const G = {
   t: 0, phase: 'play', dots: 0, viewN: 1, Z: 0, zoom: 1, press: 0, hover: 0, hoverOn: false, heldK: 0, holding: false, flow: 1,
@@ -91,7 +93,7 @@ function press() {
   audio.start(); const gap = G.t - G.lastPress; G.lastPress = G.t; G.press = 1;
   if (G.phase === 'end') return endPress(gap); if (G.phase === 'no') return noPress(gap); if (G.phase === 'gone') return;
   if (G.phase === 'yes') { G.holding = true; S.presses++; S.times.push(+G.t.toFixed(3)); audio.hold(true); return; }
-  const before = S.made; E.press(S, G.t); audio.you(S.presses - 1, gap);
+  tell('press'); const before = S.made; E.press(S, G.t); audio.you(S.presses - 1, gap);
   if (S.act < 4) { dots(1, E.HAND); const p = S.made - before - 1; if (p > 0) dots(p, E.TOOL); float('+' + short(p + 1), cxNow(), cyNow() - V.rb - 14); pulse(.32, .05, 1.7); }
   else { float('+1', cxNow(), cyNow() - V.rb - 14); pulse(.3, .05, 1.7); }
   if (S.learned && !G.said.learned) learned();
@@ -173,7 +175,7 @@ function ideasStep() {
 }
 function ask(head, body) {
   el.ask.innerHTML = `<div class="card q"><h2>${head}</h2><p>${body}</p><button class="opt"><b>${QUESTION.yes[0]}</b><small>${QUESTION.yes[1]}</small></button><button class="opt"><b>${QUESTION.no[0]}</b><small>${QUESTION.no[1]}</small></button></div>`; el.ask.hidden = false; G.card = null; G.shown = G.t;
-  const o = el.ask.querySelectorAll('.opt'); const pick = a => { const d = G.t - G.shown; S.waited += d; S.waitedIt += d * Math.pow(10, 10.6); if (d < 1.8) { audio.denied(); el.ask.hidden = true; G.qAt = 0; setTimeout(() => ask(QUESTION.tooFast(d), QUESTION.body), 700); return; } S.answer = a; el.ask.hidden = true; el.ask.innerHTML = ''; audio.buy(true); save(); a === 'yes' ? startYes() : startNo(); };
+  const o = el.ask.querySelectorAll('.opt'); const pick = a => { const d = G.t - G.shown; S.waited += d; S.waitedIt += d * Math.pow(10, 10.6); if (d < 1.8) { audio.denied(); el.ask.hidden = true; G.qAt = 0; setTimeout(() => ask(QUESTION.tooFast(d), QUESTION.body), 700); return; } S.answer = a; tell(a); el.ask.hidden = true; el.ask.innerHTML = ''; audio.buy(true); save(); a === 'yes' ? startYes() : startNo(); };
   o[0].addEventListener('click', () => pick('yes')); o[1].addEventListener('click', () => pick('no'));
 }
 
@@ -236,7 +238,7 @@ function endStep(dt) {
 }
 const first = () => { const hole = V.rb * 1.22, n = Math.max(1, G.viewN), sp = Math.min(18, Math.sqrt((RNow() ** 2 - hole * hole) / n)), r = Math.sqrt(hole * hole + .6 * sp * sp); return [cxNow() + r, cyNow()]; };
 function startReplay() { G.mode = 'replay'; line(''); const n = N(), a = S.times, s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + clamp(a[i] - a[i - 1], 0, .9)); const tot = s[n - 1] || 1, k = Math.min(1, 13 / tot); G.sched = s.map(x => .5 + x * k); G.ri = 0; G.rs = G.t; G.replay = 0; }
-function armDuet() { G.duet = true; G.dn = 0; G.fast = false; }
+function armDuet() { tell('end'); G.duet = true; G.dn = 0; G.fast = false; }
 function duet(gap) { G.dn++; S.presses++; if (G.dn === 1) line(''); audio.you(S.presses - 1, gap); dots(1, E.HAND); float('+1', cxNow() - 8, cyNow() - V.rb - 14); pulse(.32, .05, 1.7); G.itAt = G.t + clamp(gap * .5, .13, .42); }
 
 /* ---------- save ---------- */
@@ -286,5 +288,5 @@ function draw() {
   if (A[0] && G.sayText) { const w = G.sayW || 120, right = A[0].x + 30 + w < V.w - 16 && !(G.phase !== 'play' && !V.small), tx = right ? A[0].x + 24 : A[0].x - w - 14, ty = clamp(A[0].y + (right ? 16 : 14), 8, V.h - 60); if (!G.sayX) { G.sayX = tx; G.sayY = ty; } const k = 1 - Math.exp(-(G.fdt || .016) * 7); G.sayX = mix(G.sayX, tx, k); G.sayY = mix(G.sayY, ty, k); el.say.className = right ? '' : 'r'; el.say.style.transform = `translate(${G.sayX.toFixed(1)}px,${G.sayY.toFixed(1)}px)`; }
 }
 let last = 0; function frame(t) { const dt = Math.min(.1, (t - last) / 1000 || .016); last = t; G.fdt = dt; G.slow = mix(G.slow || .016, dt, .02); if (G.slow > .03 && G.t > 3 && (G.q || 1) > .45 && !window.__manual) { G.q = (G.q || 1) * .8; G.slow = .016; gfx.lite = G.q > .7 ? 2 : 4; layout(); } if (!window.__manual) { step(dt); draw(); } requestAnimationFrame(frame); }
-layout(); load(); requestAnimationFrame(frame);
+layout(); load(); requestAnimationFrame(frame); tell('open');
 window.__po = { get S() { return S; }, set S(v) { S = v; }, G, E, step, draw, press, release, items, userBuy, approve, startYes, startDive, audio, gfx, V: () => V, dots };

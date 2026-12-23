@@ -64,6 +64,8 @@ docker build -t plus-one . && docker run -p 8080:8080 -e SITE=https://example.co
 
 https://plus-one.cantem.fr is built from the `Dockerfile` by Coolify. `plus-one.html` is in git, so run `bun tools/build.mjs` before you commit a change.
 
+The server counts five things: page opened, first press, first answer (stop or keep asking) and end reached. Only totals per day, each browser once: no cookie, no address, no identifier. They are kept in `/app/data` (mount a volume there) and shown on `/count?KEY` when the `KEY` variable is set. A copy opened from disk sends nothing.
+
 `tools/deploy.sh` updates an older copy on a Hoody computer, whose IDs go in `host/deploy.env` (see the example file; not in git). By default anybody who knows a Hoody computer's IDs can open a shell on it. That one refuses everything except the game's port. The script opens the files service for a few seconds, only to requests with a random one-time token, and closes it again.
 
 Progress is saved in the browser's `localStorage` (`plus-one:save`), and it remembers that you finished (`plus-one:past`).
